@@ -1,0 +1,87 @@
+# Lance toute la boutique : docker compose up --build
+
+services:
+
+  # user-service
+  user-service:
+    build: ./user-service                 # construit l'image avec user-service/Dockerfile
+    expose:
+      - "3001"                            # visible seulement à l'intérieur du réseau Docker
+    environment:
+      PORT: "3001"
+      DB_PATH: /app/data/users            # la base H2 : /app/data/users.mv.db
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manque dans le fichier .env}
+    volumes:
+      - users-data:/app/data              # la base survit aux redémarrages
+    networks:
+      - app-network
+
+  # product-service
+  # product-service:
+  #   build: ./product-service
+  #   expose:
+  #     - "3002"
+  #   environment:
+  #     PORT: "3002"
+  #     DB_PATH: /app/data/products
+  #   volumes:
+  #     - products-data:/app/data
+  #   networks:
+  #     - app-network
+
+  # payment-service
+  # payment-service:
+  #   build: ./payment-service
+  #   expose:
+  #     - "3004"
+  #   environment:
+  #     PORT: "3004"
+  #     DB_PATH: /app/data/payments
+  #   volumes:
+  #     - payments-data:/app/data
+  #   networks:
+  #     - app-network
+
+  # order-service
+  # order-service:
+  #   build: ./order-service
+  #   expose:
+  #     - "3003"
+  #   environment:
+  #     PORT: "3003"
+  #     DB_PATH: /app/data/orders
+  #     JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manque dans le fichier .env}
+  #     PRODUCT_URL: http://product-service:3002   # le nom du service sert d'adresse
+  #     PAYMENT_URL: http://payment-service:3004
+  #   volumes:
+  #     - orders-data:/app/data
+  #   depends_on:
+  #     - product-service
+  #     - payment-service
+  #   networks:
+  #     - app-network
+
+  # Nginx : la seule porte d'entrée
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"                           # le seul port ouvert vers l'extérieur
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - user-service
+      # - product-service     (à décommenter avec les services)
+      # - order-service
+      # - payment-service
+    networks:
+      - app-network
+
+networks:
+  app-network:
+
+volumes:
+  users-data:
+  # products-data:
+  # orders-data:
+  # payments-data:
