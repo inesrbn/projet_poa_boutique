@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boutique — Panier</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Boutique Microservices</a>
+    <nav>
+      <a href="index.html">Catalogue</a>
+      <a class="active" href="panier.html">Panier <span id="cart-count" class="badge">0</span></a>
+      <a id="nav-compte" href="compte.html">Compte</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Mon panier</h1>
+    <div id="cart-message" class="alert"></div>
+    <div id="cart-content"></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    function renderCart() {
+      const container = document.getElementById("cart-content");
+      const cart = getCart();
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <p>Votre panier est vide. <a href="index.html">Découvrir le catalogue</a>.</p>
+        `;
+        return;
+      }
+
+      const total = cart.reduce((sum, item) => sum + item.prix * item.quantite, 0);
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Prix unitaire</th>
+              <th>Quantité</th>
+              <th>Sous-total</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="cart-rows"></tbody>
+        </table>
+        <div class="cart-summary">
+          <div>
+            <strong>Total : ${formatEuro(total)}</strong>
+          </div>
+          <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+            <label style="flex-direction:row; align-items:center; gap:0.4rem;">
+              <span>Moyen :</span>
+              <select id="moyen-paiement">
+                <option value="carte">Carte bancaire</option>
+                <option value="paypal">PayPal</option>
+              </select>
+            </label>
+            <button id="btn-vider" type="button" class="secondary">Vider</button>
+            <button id="btn-commander" type="button">Commander</button>
+          </div>
+        </div>
+      `;
+
+      const tbody = document.getElementById("cart-rows");
+      cart.forEach((item, index) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${item.nom}</td>
+          <td>${formatEuro(item.prix)}</td>
+          <td>${item.quantite}</td>
+          <td>${formatEuro(item.prix * item.quantite)}</td>
+          <td></td>
+        `;
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "secondary";
+        removeBtn.textContent = "Retirer";
+        removeBtn.addEventListener("click", () => {
+          const updated = getCart();
+          updated.splice(index, 1);
+          saveCart(updated);
+          renderCart();
+        });
+        tr.lastElementChild.appendChild(removeBtn);
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("btn-vider").addEventListener("click", () => {
+        saveCart([]);
+        renderCart();
+      });
+
+      document.getElementById("btn-commander").addEventListener("click", passerCommande);
+    }
+
+    async function passerCommande() {
+      clearMessage("cart-message");
+      const token = getToken();
+      if (!token) {
+        showMessage(
+          "cart-message",
+          "Utilisateur non connecté : connectez-vous dans l'onglet Compte avant de commander.",
+          "error"
+        );
+        return;
+      }
+
+      const cart = getCart();
+      if (cart.length === 0) {
+        showMessage("cart-message", "Votre panier est vide.", "error");
+        return;
+      }
+
+      const btn = document.getElementById("btn-commander");
+      btn.disabled = true;
+
+      const payload = {
+        items: cart.map((item) => ({
+          productId: item.productId,
+          quantite: item.quantite
+        })),
+        moyen: document.getElementById("moyen-paiement").value
+      };
+
+      const { ok, status, data } = await fetchJson("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      btn.disabled = false;
+
+      if (!ok) {
+        showMessage("cart-message", formatErrorMessage(status, data, "order"), "error");
+        return;
+      }
+
+      saveCart([]);
+      renderCart();
+      const statutCommande = data && data.statut ? data.statut : "PAYEE";
+      showMessage(
+        "cart-message",
+        `Commande #${data && data.id ? data.id : ""} enregistrée (statut : ${statutCommande}, total : ${formatEuro(data && data.total)}).`,
+        "success"
+      );
+    }
+
+    document.addEventListener("DOMContentLoaded", renderCart);
+  </script>
+</body>
+</html>

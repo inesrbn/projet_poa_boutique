@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boutique — Compte</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Boutique Microservices</a>
+    <nav>
+      <a href="index.html">Catalogue</a>
+      <a href="panier.html">Panier <span id="cart-count" class="badge">0</span></a>
+      <a id="nav-compte" class="active" href="compte.html">Compte</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Mon compte &amp; commandes</h1>
+    <div id="account-message" class="alert"></div>
+
+    <div id="session-info" class="session-bar" style="display:none;">
+      <span id="session-label"></span>
+      <button id="btn-logout" type="button" class="secondary">Se déconnecter</button>
+    </div>
+
+    <div class="auth-grid">
+      <form id="register-form">
+        <h2>Inscription</h2>
+        <label>
+          Nom
+          <input type="text" id="reg-nom" required />
+        </label>
+        <label>
+          Email
+          <input type="email" id="reg-email" required />
+        </label>
+        <label>
+          Mot de passe
+          <input type="password" id="reg-password" required />
+        </label>
+        <button type="submit">Créer un compte</button>
+      </form>
+
+      <form id="login-form">
+        <h2>Connexion</h2>
+        <label>
+          Email
+          <input type="email" id="login-email" required />
+        </label>
+        <label>
+          Mot de passe
+          <input type="password" id="login-password" required />
+        </label>
+        <button type="submit">Se connecter</button>
+      </form>
+    </div>
+
+    <h2>Mes commandes</h2>
+    <div id="orders-container">
+      <p>Connectez-vous pour consulter vos commandes.</p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    function refreshSessionUI() {
+      const token = getToken();
+      const email = localStorage.getItem(CLE_EMAIL);
+      const bar = document.getElementById("session-info");
+      const label = document.getElementById("session-label");
+
+      if (token) {
+        bar.style.display = "flex";
+        label.textContent = email ? `Connecté en tant que ${email}` : "Session active";
+        chargerCommandes();
+      } else {
+        bar.style.display = "none";
+        label.textContent = "";
+        document.getElementById("orders-container").innerHTML =
+          "<p>Utilisateur non connecté : connectez-vous pour voir vos commandes.</p>";
+      }
+    }
+
+    async function chargerCommandes() {
+      const token = getToken();
+      const container = document.getElementById("orders-container");
+      if (!token) return;
+
+      const { ok, status, data } = await fetchJson("/api/orders", {
+        headers: {
+          "Authorization": `Bearer ${token}`
+        }
+      });
+
+      if (!ok) {
+        container.innerHTML = "";
+        showMessage("account-message", formatErrorMessage(status, data, "order"), "error");
+        return;
+      }
+
+      const commandes = Array.isArray(data) ? data : [];
+      if (commandes.length === 0) {
+        container.innerHTML = "<p>Aucune commande pour le moment.</p>";
+        return;
+      }
+
+      const rows = commandes.map((cmd) => `
+        <tr>
+          <td>#${cmd.id}</td>
+          <td>${formatEuro(cmd.total)}</td>
+          <td><strong>${cmd.statut || "—"}</strong></td>
+          <td>${cmd.createdAt || cmd.created_at || "—"}</td>
+        </tr>
+      `).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Commande</th>
+              <th>Total</th>
+              <th>Statut</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage("account-message");
+
+      const payload = {
+        nom: document.getElementById("reg-nom").value.trim(),
+        email: document.getElementById("reg-email").value.trim(),
+        password: document.getElementById("reg-password").value
+      };
+
+      const { ok, status, data } = await fetchJson("/api/users/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!ok) {
+        showMessage("account-message", formatErrorMessage(status, data, "auth"), "error");
+        return;
+      }
+
+      showMessage("account-message", "Compte créé avec succès. Vous pouvez maintenant vous connecter.", "success");
+      e.target.reset();
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage("account-message");
+
+      const email = document.getElementById("login-email").value.trim();
+      const payload = {
+        email,
+        password: document.getElementById("login-password").value
+      };
+
+      const { ok, status, data } = await fetchJson("/api/users/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!ok || !data || !data.token) {
+        showMessage("account-message", formatErrorMessage(status, data, "auth"), "error");
+        return;
+      }
+
+      setSession(data.token, email);
+      showMessage("account-message", "Connexion réussie.", "success");
+      refreshSessionUI();
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", () => {
+      clearSession();
+      showMessage("account-message", "Vous êtes déconnecté.", "success");
+      refreshSessionUI();
+    });
+
+    document.addEventListener("DOMContentLoaded", refreshSessionUI);
+  </script>
+</body>
+</html>
