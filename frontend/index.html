@@ -1,8 +1,81 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><title>Boutique</title></head>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boutique — Catalogue</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
 <body>
-<h1>Boutique en ligne</h1>
-<p>Page provisoire : si vous la voyez, Nginx sert bien le frontend.</p>
+  <header>
+    <a class="brand" href="index.html">Boutique Microservices</a>
+    <nav>
+      <a class="active" href="index.html">Catalogue</a>
+      <a href="panier.html">Panier <span id="cart-count" class="badge">0</span></a>
+      <a id="nav-compte" href="compte.html">Compte</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Catalogue des produits</h1>
+    <div id="catalog-message" class="alert"></div>
+    <div id="products-grid" class="grid"></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    async function chargerCatalogue() {
+      clearMessage("catalog-message");
+      const grid = document.getElementById("products-grid");
+      grid.innerHTML = "<p>Chargement du catalogue...</p>";
+
+      const { ok, status, data } = await fetchJson("/api/products");
+      if (!ok) {
+        grid.innerHTML = "";
+        showMessage("catalog-message", formatErrorMessage(status, data, "catalog"), "error");
+        return;
+      }
+
+      const produits = Array.isArray(data) ? data : [];
+      if (produits.length === 0) {
+        grid.innerHTML = "<p>Aucun produit disponible pour le moment.</p>";
+        return;
+      }
+
+      grid.innerHTML = "";
+      produits.forEach((p) => {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const titre = document.createElement("h3");
+        titre.textContent = p.nom;
+
+        const desc = document.createElement("p");
+        desc.className = "desc";
+        desc.textContent = p.description || "Produit de la boutique";
+
+        const prix = document.createElement("div");
+        prix.className = "price";
+        prix.textContent = formatEuro(p.prix);
+
+        const stock = document.createElement("div");
+        stock.className = "stock";
+        stock.textContent = p.stock > 0 ? `En stock : ${p.stock}` : "Rupture de stock";
+
+        const btn = document.createElement("button");
+        btn.textContent = "Ajouter au panier";
+        btn.disabled = !p.stock || p.stock <= 0;
+        btn.addEventListener("click", () => {
+          addToCart(p);
+          showMessage("catalog-message", `"${p.nom}" ajouté au panier.`, "success");
+        });
+
+        card.append(titre, desc, prix, stock, btn);
+        grid.appendChild(card);
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", chargerCatalogue);
+  </script>
 </body>
 </html>
