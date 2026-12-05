@@ -17,17 +17,17 @@ services:
       - app-network
 
   # product-service
-  # product-service:
-  #   build: ./product-service
-  #   expose:
-  #     - "3002"
-  #   environment:
-  #     PORT: "3002"
-  #     DB_PATH: /app/data/products
-  #   volumes:
-  #     - products-data:/app/data
-  #   networks:
-  #     - app-network
+  product-service:
+    build: ./product-service
+    expose:
+      - "3002"
+    environment:
+      PORT: "3002"
+      DB_PATH: /app/data/products
+    volumes:
+      - products-data:/app/data
+    networks:
+      - app-network
 
   # payment-service
   # payment-service:
@@ -71,8 +71,8 @@ services:
       - ./frontend:/usr/share/nginx/html:ro
     depends_on:
       - user-service
-      # - product-service     (à décommenter avec les services)
-      # - order-service
+      - product-service     
+      # - order-service                   # (à décommenter avec les services)
       # - payment-service
     networks:
       - app-network
@@ -82,6 +82,6 @@ networks:
 
 volumes:
   users-data:
-  # products-data:
+  products-data:
   # orders-data:
   # payments-data:

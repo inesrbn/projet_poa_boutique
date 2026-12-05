@@ -1,5 +1,5 @@
 # Étape 1 : compiler
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
 # 1a. D'abord seulement le pom.xml : on télécharge les dépendances.
@@ -10,7 +10,7 @@ COPY src ./src
 RUN mvn -q package -DskipTests
 
 # Étape 2 : exécuter
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 # On ne garde que le .jar fabriqué à l'étape 1
